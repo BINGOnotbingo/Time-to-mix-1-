@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>时光留声机 · 我们的24Hz</title>
+    <style>
+        :root {
+            --chassis-bg: linear-gradient(135deg, #2c2c30 0%, #151518 100%);
+            --metal-shine: linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%);
+            --gold: #d4af37;
+            --gold-glow: 0 0 10px rgba(212, 175, 55, 0.6);
+            --led-blue: #00f0ff;
+            --led-red: #ff3b30;
+            --led-green: #4cd964;
+            --panel-inner-shadow: inset 2px 2px 8px rgba(0,0,0,0.8), inset -2px -2px 8px rgba(255,255,255,0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0b0d;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #e0e0e0;
+        }
+
+        /* 礼物盒开箱层 */
+        #gift-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #2c1a30 0%, #0a050d 100%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 1s ease-out;
+        }
+
+        .gift-box-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            cursor: pointer;
+            perspective: 1000px;
+        }
+
+        .gift-box {
+            width: 100%;
+            height: 100%;
+            background: #a32a2a;
+            border-radius: 12px;
+            position: relative;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .gift-box:hover {
+            transform: scale(1.05) rotateY(10deg);
+        }
+
+        .gift-ribbon-v {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 100%;
+            background: var(--gold);
+        }
+
+        .gift-ribbon-h {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 100%;
+            height: 30px;
+            background: var(--gold);
+        }
+
+        .gift-tag {
+            position: absolute;
+            top: 60px;
+            right: -20px;
+            background: #fffdf0;
+            color: #333;
+            padding: 6px 12px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 4px;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+            transform: rotate(15deg);
+        }
+
+        .open-btn {
+            margin-top: 40px;
+            padding: 12px 36px;
+            background: linear-gradient(135deg, #d4af37 0%, #aa8010 100%);
+            border: none;
+            color: #111;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(212, 175, 55, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .open-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(212, 175, 55, 0.6);
+        }
+
+        /* DJ主控台主容器 */
+        #app-container {
+            display: none;
+            width: 100%;
+            height: 100%;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #1e1e24 0%, #0d0d11 100%);
+            position: relative;
+            transition: filter 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* 时间胶囊启动时的灰白冻结滤镜 */
+        #app-container.grayscale-mode {
+            filter: grayscale(100%) brightness(0.8) contrast(1.1);
+        }
+
+        /* 背景流光粒子画布 */
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* 拟物化机架 */
+        .dj-chassis {
+            position: relative;
+            z-index: 2;
+            width: 1150px;
+            height: 720px;
+            background: var(--chassis-bg);
+            border-radius: 20px;
+            border: 6px solid #3c3c42;
+            box-shadow: 0 30px 70px rgba(0,0,0,0.9), 
+                        inset 4px 4px 15px rgba(255,255,255,0.05),
+                        inset -4px -4px 15px rgba(0,0,0,0.8);
+            display: grid;
+            grid-template-columns: 480px 1fr;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        /* 机架四角固定螺丝 */
+        .screw {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: radial-gradient(circle at 3px 3px, #777 0%, #222 100%);
+            border-radius: 50%;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+        }
+        .screw::before {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: 2px;
+            width: 8px;
+            height: 2px;
+            background: #111;
+        }
+        .sc-tl { top: 10px; left: 10px; }
+        .sc-tr { top: 10px; right: 10px; }
+        .sc-bl { bottom: 10px; left: 10px; }
+        .sc-br { bottom: 10px; right: 10px; }
+
+        /* 左侧唱盘区 */
+        .deck-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: rgba(0,0,0,0.25);
+            border-radius: 12px;
+            box-shadow: var(--panel-inner-shadow);
+            padding: 10px;
+        }
+
+        .platter-outer {
+            position: relative;
+            width: 380px;
+            height: 380px;
+            border-radius: 50%;
+            background: #111;
+            box-shadow: 0 0 0 10px #242428, 0 10px 30px rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+        }
+
+        .platter-outer:active {
+            cursor: grabbing;
+        }
+
+        #platter-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+        }
+
+        /* 右侧控制面板 */
+        .control-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: rgba(0,0,0,0.15);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: var(--panel-inner-shadow);
+            overflow-y: auto;
+        }
+
+        /* 双路电平表 */
+        .vu-meter-container {
+            display: flex;
+            justify-content: space-between;
+            height: 40px;
+            background: #08080a;
+            border-radius: 6px;
+            padding: 5px 12px;
+            border: 1px solid #2d2d35;
+        }
+
+        .vu-channel {
+            width: 45%;
+            height: 100%;
+            display: flex;
+            gap: 2px;
+            align-items: flex-end;
+        }
+
+        .vu-bar {
+            flex: 1;
+            height: 0%;
+            background: var(--led-green);
+            transition: height 0.08s ease;
+        }
+
+        /* 效果打击垫组合 */
+        .pads-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .pad-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 8px 4px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .pad-btn {
+            width: 60px;
+            height: 60px;
+            background: #25252b;
+            border: 3px solid #3c3c46;
+            border-radius: 10px;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            box-shadow: 0 4px 0 #15151a, 0 4px 8px rgba(0,0,0,0.5);
+            transition: all 0.05s ease;
+        }
+
+        .pad-btn:active, .pad-btn.active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #15151a, 0 2px 4px rgba(0,0,0,0.5);
+            background: #35353e;
+        }
+
+        /* 各个垫子的背光色彩 */
+        #pad-0.active { border-color: var(--led-blue); box-shadow: 0 0 15px var(--led-blue); }
+        #pad-1.active { border-color: var(--gold); box-shadow: 0 0 15px var(--gold); }
+        #pad-2.active { border-color: var(--led-green); box-shadow: 0 0 15px var(--led-green); }
+        #pad-3.active { border-color: var(--led-red); box-shadow: 0 0 15px var(--led-red); }
+
+        /* 自定义音效配置小工具样式 */
+        .pad-config-panel {
+            width: 100%;
+            margin-top: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .pad-config-panel label {
+            font-size: 9px;
+            color: #888;
+        }
+
+        .pad-key-input {
+            width: 32px;
+            background: #111;
+            border: 1px solid #444;
+            color: var(--gold);
+            text-align: center;
+            font-size: 10px;
+            border-radius: 3px;
+            font-family: monospace;
+            padding: 1px 0;
+            user-select: text;
+        }
+
+        .pad-upload-btn {
+            font-size: 9px;
+            background: #333;
+            border: none;
+            color: #ccc;
+            padding: 2px 4px;
+            border-radius: 3px;
+            cursor: pointer;
+            text-align: center;
+            width: 90%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .pad-upload-btn:hover {
+            background: #444;
+            color: #fff;
+        }
+
+        /* Faders & Sliders 拟物化推子 */
+        .faders-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .fader-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 11px;
+            color: #8f8f9e;
+        }
+
+        .fader-track {
+            position: relative;
+            width: 14px;
+            height: 100px;
+            background: #111;
+            border-radius: 7px;
+            margin: 8px 0;
+            box-shadow: inset 1px 1px 3px rgba(0,0,0,0.8);
+        }
+
+        .fader-input {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 14px;
+            transform-origin: 7px 7px;
+            transform: rotate(-90deg) translate(-86px, 0);
+            -webkit-appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .fader-input::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 28px;
+            height: 18px;
+            background: linear-gradient(180deg, #666 0%, #333 100%);
+            border: 2px solid #aaa;
+            border-radius: 3px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        /* 记忆铸造室（录音模块） */
+        .recording-bay {
+            background: rgba(40, 20, 20, 0.4);
+            border: 1px solid rgba(255, 59, 48, 0.3);
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .record-master-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #ff3b30 0%, #b31010 100%);
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(255, 59, 48, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+
+        .record-master-btn:active {
+            transform: translateY(1px);
+        }
+
+        .record-master-btn.recording {
+            animation: record-pulse 1.2s infinite;
+        }
+
+        @keyframes record-pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        /* 全局时间胶囊 */
+        .time-capsule-btn {
+            width: 100%;
+            padding: 8px;
+            background: #25252d;
+            border: 2px solid #555;
+            border-radius: 6px;
+            color: #ccc;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .time-capsule-btn.paused {
+            background: var(--gold);
+            color: #111;
+            border-color: #ffd700;
+        }
+
+        /* 辅助与信息浮窗 */
+        .info-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: #777;
+        }
+
+        .system-btn {
+            background: #25252b;
+            border: 1px solid #444;
+            color: #ccc;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .system-btn:hover {
+            border-color: var(--gold);
+        }
+
+        /* 复古说明书弹出卡 */
+        #manual-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 500px;
+            background: #fffef0;
+            color: #222;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            z-index: 10000;
+            padding: 25px;
+            border: 5px solid #222;
+        }
+
+        #manual-modal h3 {
+            margin-top: 0;
+            border-bottom: 2px dashed #222;
+            padding-bottom: 10px;
+            font-family: monospace;
+        }
+
+        .manual-close-btn {
+            float: right;
+            cursor: pointer;
+            font-weight: bold;
+            border: 2px solid #222;
+            padding: 2px 8px;
+            background: #fff;
+        }
+
+        /* 聊天记录悬浮预览 */
+        #chat-tooltip {
+            position: absolute;
+            background: rgba(15, 15, 20, 0.95);
+            border: 1px solid var(--gold);
+            color: #fff;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            pointer-events: none;
+            display: none;
+            z-index: 2000;
+            max-width: 280px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        /* 隐藏的录音配置项 & 后期调节层 */
+        #remix-control-panel {
+            display: none;
+            background: rgba(15,15,18,0.95);
+            border: 2px solid var(--gold);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 10px;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .flex-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 礼物开箱层 -->
+    <div id="gift-overlay">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h1 style="font-size: 32px; letter-spacing: 2px; color: var(--gold);">时光留声机·我们的24Hz</h1>
+            <p style="color: #aaa; margin-top: 5px;">专属数字礼物 · 送予我最珍视的朋友</p>
+        </div>
+        <div class="gift-box-container" onclick="openGift()">
+            <div class="gift-box">
+                <div class="gift-ribbon-v"></div>
+                <div class="gift-ribbon-h"></div>
+                <div class="gift-tag" id="gift-tag-text">To: 友人</div>
+            </div>
+        </div>
+        <button class="open-btn" onclick="openGift()">解开时间封印</button>
+    </div>
+
+    <!-- DJ主控台主界面 -->
+    <div id="app-container">
+        <canvas id="bg-canvas"></canvas>
+
+        <div class="dj-chassis">
+            <div class="screw sc-tl"></div>
+            <div class="screw sc-tr"></div>
+            <div class="screw sc-bl"></div>
+            <div class="screw sc-br"></div>
+
+            <!-- 左侧：黑胶盘面区 -->
+            <div class="deck-section">
+                <div class="platter-outer" id="platter-element">
+                    <canvas id="platter-canvas"></canvas>
+                </div>
+                <div style="margin-top: 20px; text-align: center;">
+                    <span style="font-size: 11px; color: #666; letter-spacing: 1px;">TOUCH & ROTATE TO SCRATCH PITCH</span>
+                    <div id="now-playing-sentence" style="font-size: 13px; color: var(--gold); margin-top: 8px; font-weight: 500; height: 32px; text-shadow: var(--gold-glow); padding: 0 10px; line-height: 1.4;"></div>
+                </div>
+            </div>
+
+            <!-- 右侧：控制面板区 -->
+            <div class="control-section">
+                <!-- VU 电平表 -->
+                <div class="vu-meter-container">
+                    <div class="vu-channel" id="vu-left"></div>
+                    <div class="vu-channel" id="vu-right"></div>
+                </div>
+
+                <!-- 键盘辅助和说明入口 -->
+                <div class="info-bar">
+                    <span>STATUS: READY</span>
+                    <button class="system-btn" onclick="toggleManual()">📘 快捷键说明书</button>
+                </div>
+
+                <!-- 导入核心配置 -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button class="system-btn" style="padding: 6px;" onclick="document.getElementById('chat-file-input').click()">📂 导入聊天记录</button>
+                    <button class="system-btn" style="padding: 6px;" onclick="document.getElementById('bgm-file-input').click()">🎵 导入背景音乐</button>
+                </div>
+                <input type="file" id="chat-file-input" accept=".txt">
+                <input type="file" id="bgm-file-input" accept="audio/*">
+
+                <!-- 预设快速导入 -->
+                <div style="display: flex; gap: 5px; align-items: center; justify-content: space-between;">
+                    <span style="font-size: 11px; color: #666;">预设载入:</span>
+                    <button class="system-btn" style="font-size: 11px; padding: 2px 6px;" onclick="loadPreset('morning')">午后温柔</button>
+                    <button class="system-btn" style="font-size: 11px; padding: 2px 6px;" onclick="loadPreset('night')">深海思绪</button>
+                    <button class="system-btn" style="font-size: 11px; padding: 2px 6px;" onclick="loadPreset('funny')">开心日常</button>
+                </div>
+
+                <!-- 自定义音效与键盘绑定控制区 -->
+                <div style="font-size: 11px; color: #aaa; margin-top: 2px;">⚡ 打击垫控制器 (点击触发，输入框自定义改键)</div>
+                <div class="pads-grid">
+                    <!-- 打击垫 0 (默认鼓点) -->
+                    <div class="pad-wrapper">
+                        <button class="pad-btn" id="pad-0" onclick="triggerSFX(0)">🥁</button>
+                        <div class="pad-config-panel">
+                            <label>按键: <input type="text" class="pad-key-input" id="pad-key-0" value="k" maxlength="1"></label>
+                            <button class="pad-upload-btn" id="pad-up-lbl-0" onclick="triggerPadUpload(0)">导入音频</button>
+                            <input type="file" id="pad-file-0" accept="audio/*">
+                        </div>
+                    </div>
+                    <!-- 打击垫 1 (默认脉冲) -->
+                    <div class="pad-wrapper">
+                        <button class="pad-btn" id="pad-1" onclick="triggerSFX(1)">📡</button>
+                        <div class="pad-config-panel">
+                            <label>按键: <input type="text" class="pad-key-input" id="pad-key-1" value="p" maxlength="1"></label>
+                            <button class="pad-upload-btn" id="pad-up-lbl-1" onclick="triggerPadUpload(1)">导入音频</button>
+                            <input type="file" id="pad-file-1" accept="audio/*">
+                        </div>
+                    </div>
+                    <!-- 打击垫 2 (默认搓碟) -->
+                    <div class="pad-wrapper">
+                        <button class="pad-btn" id="pad-2" onclick="triggerSFX(2)">💿</button>
+                        <div class="pad-config-panel">
+                            <label>按键: <input type="text" class="pad-key-input" id="pad-key-2" value="s" maxlength="1"></label>
+                            <button class="pad-upload-btn" id="pad-up-lbl-2" onclick="triggerPadUpload(2)">导入音频</button>
+                            <input type="file" id="pad-file-2" accept="audio/*">
+                        </div>
+                    </div>
+                    <!-- 打击垫 3 (默认故障) -->
+                    <div class="pad-wrapper">
+                        <button class="pad-btn" id="pad-3" onclick="triggerSFX(3)">💥</button>
+                        <div class="pad-config-panel">
+                            <label>按键: <input type="text" class="pad-key-input" id="pad-key-3" value="g" maxlength="1"></label>
+                            <button class="pad-upload-btn" id="pad-up-lbl-3" onclick="triggerPadUpload(3)">导入音频</button>
+                            <input type="file" id="pad-file-3" accept="audio/*">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 调节推子 -->
+                <div class="faders-container">
+                    <div class="fader-box">
+                        <span>内置鼓点速度 RATE</span>
+                        <div class="fader-track">
+                            <input type="range" class="fader-input" id="drum-rate-fader" min="0.5" max="2.0" step="0.1" value="1.0">
+                        </div>
+                        <span id="drum-rate-label">1.0x</span>
+                    </div>
+                    <div class="fader-box">
+                        <span>背景音乐 BGM VOL</span>
+                        <div class="fader-track">
+                            <input type="range" class="fader-input" id="bgm-vol-fader" min="0" max="1" step="0.05" value="0.5">
+                        </div>
+                        <span id="bgm-vol-label">50%</span>
+                    </div>
+                </div>
+
+                <!-- 时间胶囊（暂停/恢复） -->
+                <button class="time-capsule-btn" id="time-capsule" onclick="toggleTimeCapsule()">⏳ 时间胶囊 (Space)</button>
+
+                <!-- 记忆铸造室录制区域 -->
+                <div class="recording-bay">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-weight: bold; color: #ff8882; font-size: 13px;">🔴 记忆铸造室</span>
+                        <label style="font-size: 11px; color: #aaa; cursor: pointer;">
+                            <input type="checkbox" id="mic-toggle"> 开启麦克风混音
+                        </label>
+                    </div>
+                    <button class="record-master-btn" id="record-btn" onclick="toggleRecording()">
+                        <span id="record-icon" style="display:inline-block; width:10px; height:10px; background:#fff; border-radius:50%;"></span>
+                        <span id="record-text">铸造我们的专属磁带</span>
+                    </button>
+
+                    <!-- 后期再混音操作控制面板 -->
+                    <div id="remix-control-panel">
+                        <div style="font-size: 12px; color: var(--gold); border-bottom: 1px solid #444; padding-bottom: 5px;">🔧 铸造后期处理室</div>
+                        <div class="flex-row">
+                            <span style="font-size: 11px;">播放速度 (变速不变调)</span>
+                            <input type="range" id="remix-speed" min="0.5" max="1.5" step="0.1" value="1.0" oninput="applyRemixProperties()">
+                        </div>
+                        <div class="flex-row">
+                            <span style="font-size: 11px;">流派风格滤镜</span>
+                            <select id="remix-filter" style="background:#222; color:#fff; border:1px solid #444; font-size:11px;" onchange="applyRemixProperties()">
+                                <option value="none">原声音质 (Direct)</option>
+                                <option value="rb">R&B 复古暖音</option>
+                                <option value="electronic">电子幻夜</option>
+                                <option value="rock">硬核重低音</option>
+                            </select>
+                        </div>
+                        <div class="flex-row" style="margin-top: 5px;">
+                            <button class="system-btn" style="width: 48%; padding:5px 0;" onclick="previewRecordedRemix()">🎧 试听混音</button>
+                            <button class="system-btn" id="reverse-btn" style="width: 48%; padding:5px 0;" onclick="toggleReversePlayback()">🔁 倒放回忆</button>
+                        </div>
+                        <button class="record-master-btn" style="background: linear-gradient(135deg, #d4af37 0%, #aa8010 100%); color:#111;" onclick="exportFinalWav()">💾 打包回忆 (.wav + 专属封面)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 浮动卡片式说明书 -->
+    <div id="manual-modal">
+        <span class="manual-close-btn" onclick="toggleManual()">X</span>
+        <h3>时光留声机·操作指南</h3>
+        <p>这是一份专属于我们回忆的音乐礼物。您可以通过下列方式控制机器：</p>
+        <ul style="line-height: 1.6; font-size: 13px; font-family: monospace;" id="manual-shortcut-list">
+            <li><strong>点击黑胶碟片区块</strong> - 聆听对应时段的聊天回忆</li>
+            <li><strong>按住碟片圆周划动</strong> - 实现加速/减速变频搓碟体验</li>
+            <li><strong>[K]</strong> - 触发 鼓点循环/自定音效 1</li>
+            <li><strong>[P]</strong> - 触发 星光脉冲/自定音效 2</li>
+            <li><strong>[S]</strong> - 触发 时光倒带/自定音效 3</li>
+            <li><strong>[G]</strong> - 触发 暖故障/自定音效 4</li>
+            <li><strong>[空格键 Space]</strong> - 启动/锁定 时间胶囊</li>
+        </ul>
+        <p style="font-size: 11px; color: #888; border-top: 1px solid #ddd; padding-top: 10px;">提示：请在右上角导入您与友人的聊天记录，让每一个时刻都写满你们的故事。</p>
+    </div>
+
+    <!-- 聊天悬浮气泡 -->
+    <div id="chat-tooltip"></div>
+
+    <script>
+        // --- 核心配置参数 ---
+        const friendName = "小暖"; // 收礼人昵称
+        document.getElementById('gift-tag-text').innerText = `To: ${friendName}`;
+
+        let audioCtx;
+        let mainAnalyser;
+        let bgmBuffer = null;
+        let bgmSource = null;
+        let bgmGainNode = null;
+        let bgmRate = 1.0;
+        let isGlobalPaused = false;
+
+        // 自定义音效配置
+        let customSFXBuffers = [null, null, null, null];
+        let customSFXKeys = ['k', 'p', 's', 'g'];
+
+        // 麦克风录音控制
+        let micStream = null;
+        let micNode = null;
+
+        // 鼓点合成控制器
+        let drumIntervalId = null;
+        let drumTempo = 120; // BPM
+        let drumGain = null;
+        let isDrumPlaying = false;
+
+        // 录音相关
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let isRecording = false;
+        let recorderDestination = null;
+        let finalDecodedBuffer = null;
+        let playedRemixSource = null;
+        let remixGainNode = null;
+        let isReversed = false;
+
+        // 唱片盘交互参数
+        const platterElement = document.getElementById('platter-element');
+        const platterCanvas = document.getElementById('platter-canvas');
+        const platterCtx = platterCanvas.getContext('2d');
+        let diskRotation = 0;
+        let isDraggingPlatter = false;
+        let lastAngle = 0;
+        let dragSpeed = 0;
+        let currentSoughtHour = 12;
+
+        // TTS 实例状态管理
+        let ttsActiveUtterance = null;
+        let ttsRateMultiplier = 1.0;
+
+        // --- 24小时聊天文本数据（不含时间提及） ---
+        let chatRecords = {
+            0: "愿你今晚有个好梦，梦里有温暖的阳光和盛开的花朵。",
+            1: "如果你还没睡，陪我听听这首歌吧，世界已经安静了。",
+            2: "没关系，偶尔失眠的日子里，我一直在太空的另一端陪着你。",
+            3: "送你一首藏在风里的祝愿，愿你事事顺遂，快乐常伴。",
+            4: "最深的夜已经过去，天亮的时候，第一缕光会代我拥抱你。",
+            5: "清晨的微风很温柔，希望你今天出门时也能遇到好天气。",
+            6: "迎着晨曦，又是崭新的一天，今天也要元气满满地出发呀！",
+            7: "叫醒你的不只有闹钟，还有我对你新一天的问候，早安。",
+            8: "不管路上多么拥挤，戴上耳机，让心情在音符里轻轻起舞。",
+            9: "开始专注手头的事情吧，你是最棒的，加油！",
+            10: "累了就起来活动一下，喝杯温水，稍微放空两分钟。",
+            11: "快到饭点了，今天想吃点什么好吃的来犒劳自己呢？",
+            12: "午饭一定要按时吃饱，然后美美地睡个午觉，给身体充个电。",
+            13: "午后的阳光落进窗台，真想和你一起坐在长椅上无所事事地晒太阳。",
+            14: "倦意来袭，来杯微甜的咖啡，继续我们的奇妙探险。",
+            15: "此时此刻，适合来一份甜甜的下午茶，比如一杯加温的奶茶。",
+            16: "天空的云朵被染成了好看的颜色，记得抬头看看这温柔的瞬间。",
+            17: "忙碌的日子即将告一段落，收拾好心情，准备迎接惬意的夜晚。",
+            18: "走在回家的路上，晚风刚好吹走了一整天的疲惫。",
+            19: "晚餐时间到了，好好享受美食带来的治愈，多吃一点点也无妨。",
+            20: "窝在舒服的角落里，放着喜欢的音乐，享受这不被打扰的宁静。",
+            21: "和你分享趣事，是这一天里最让人期待的时刻。",
+            22: "洗个暖烘烘的热水澡，换上舒服的睡衣，准备让身心彻底放松。",
+            23: "感谢与你的相遇，愿你放下所有思绪，晚安，做个好梦。"
+        };
+
+        const presets = {
+            morning: {
+                0: "睡不着的时候，我会看看天上的月亮，想象它也正照亮着你的窗台。",
+                7: "早晨第一道光芒，代表着我对你全天候的祝福，早安。",
+                12: "记得多点一盘喜欢的菜，对自己好点永远是第一要务。",
+                18: "下班路上的晚霞超级美，像是天空送给我们的小小电影。"
+            },
+            night: {
+                2: "深夜的胃总是最诚实，给你分享一张云端的美食照片，别馋坏了哦。",
+                3: "此时寂静无声，只有耳机里的旋律在轻轻起舞，祝你有个沉甸甸的美梦。",
+                22: "闭上眼睛前，深呼吸，把所有不开心都留给昨天，今天已经很棒了。"
+            },
+            funny: {
+                10: "送你一个冷笑话：什么动物最容易摔倒？答案是狐狸，因为狡猾（脚滑）。",
+                15: "刚才走路差点左脚踩右脚原地起飞，幸好没人看见，尴尬又好笑。",
+                21: "刚刚看到了一个超级好玩的段子，第一时间就想分享给你，笑出鹅叫。"
+            }
+        };
+
+        // --- 初始化 & 舞台搭建 ---
+        window.addEventListener('load', () => {
+            setupPlatterCanvas();
+            initBackgroundEffects();
+            setupCustomSFXListeners();
+        });
+
+        function setupPlatterCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            platterCanvas.width = 380 * dpr;
+            platterCanvas.height = 380 * dpr;
+            platterCtx.scale(dpr, dpr);
+            drawPlatter();
+        }
+
+        function openGift() {
+            const overlay = document.getElementById('gift-overlay');
+            overlay.style.opacity = '0';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                document.getElementById('app-container').style.display = 'flex';
+                initAudioEngine();
+            }, 1000);
+        }
+
+        function initAudioEngine() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            mainAnalyser = audioCtx.createAnalyser();
+            mainAnalyser.fftSize = 64;
+            mainAnalyser.connect(audioCtx.destination);
+
+            recorderDestination = audioCtx.createMediaStreamDestination();
+
+            drumGain = audioCtx.createGain();
+            drumGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            drumGain.connect(mainAnalyser);
+            drumGain.connect(recorderDestination);
+
+            bgmGainNode = audioCtx.createGain();
+            bgmGainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            bgmGainNode.connect(mainAnalyser);
+            bgmGainNode.connect(recorderDestination);
+
+            updateVUMeter();
+            animateBackground();
+        }
+
+        // --- 打击垫自定音频 ---
+        function triggerPadUpload(index) {
+            document.getElementById(`pad-file-${index}`).click();
+        }
+
+        function setupCustomSFXListeners() {
+            for (let i = 0; i < 4; i++) {
+                const fileInput = document.getElementById(`pad-file-${i}`);
+                const uploadBtn = document.getElementById(`pad-up-lbl-${i}`);
+                fileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    uploadBtn.innerText = "载入中...";
+                    const reader = new FileReader();
+                    reader.onload = function(evt) {
+                        if (!audioCtx) {
+                            alert("请先打开礼物启动音频引擎。");
+                            uploadBtn.innerText = "导入音频";
+                            return;
+                        }
+                        audioCtx.decodeAudioData(evt.target.result, (buffer) => {
+                            customSFXBuffers[i] = buffer;
+                            uploadBtn.innerText = file.name;
+                            uploadBtn.style.color = 'var(--led-green)';
+                        }, (err) => {
+                            alert("音频解码失败。");
+                            uploadBtn.innerText = "导入音频";
+                        });
+                    };
+                    reader.readAsArrayBuffer(file);
+                });
+
+                const keyInput = document.getElementById(`pad-key-${i}`);
+                keyInput.addEventListener('input', (e) => {
+                    const val = e.target.value.trim().toLowerCase();
+                    if (val) {
+                        customSFXKeys[i] = val;
+                        updateManualShortcutList();
+                    }
+                });
+            }
+        }
+
+        function updateManualShortcutList() {
+            const list = document.getElementById('manual-shortcut-list');
+            list.innerHTML = `
+                <li><strong>点击黑胶碟片区块</strong> - 聆听对应时段的聊天回忆</li>
+                <li><strong>按住碟片圆周划动</strong> - 实现加速/减速变频搓碟体验</li>
+                <li><strong>[${customSFXKeys[0].toUpperCase()}]</strong> - 触发 鼓点循环/自定音效 1</li>
+                <li><strong>[${customSFXKeys[1].toUpperCase()}]</strong> - 触发 星光脉冲/自定音效 2</li>
+                <li><strong>[${customSFXKeys[2].toUpperCase()}]</strong> - 触发 时光倒带/自定音效 3</li>
+                <li><strong>[${customSFXKeys[3].toUpperCase()}]</strong> - 触发 暖故障/自定音效 4</li>
+                <li><strong>[空格键 Space]</strong> - 启动/锁定 时间胶囊</li>
+            `;
+        }
+
+        // --- 绘制黑胶唱盘 ---
+        function drawPlatter() {
+            const width = 380;
+            const height = 380;
+            const cx = width / 2;
+            const cy = height / 2;
+            const radius = 170;
+
+            platterCtx.clearRect(0, 0, width, height);
+
+            platterCtx.save();
+            platterCtx.translate(cx, cy);
+            platterCtx.rotate(diskRotation);
+
+            // 1. 唱盘底盘
+            const gradMetal = platterCtx.createRadialGradient(0, 0, 80, 0, 0, radius + 10);
+            gradMetal.addColorStop(0, '#1a1a1c');
+            gradMetal.addColorStop(0.5, '#3a3a3e');
+            gradMetal.addColorStop(0.8, '#1e1e20');
+            gradMetal.addColorStop(1, '#111');
+            platterCtx.fillStyle = gradMetal;
+            platterCtx.beginPath();
+            platterCtx.arc(0, 0, radius + 10, 0, Math.PI * 2);
+            platterCtx.fill();
+
+            // 2. 绘制24个扇形时间区域
+            const sectorAngle = (Math.PI * 2) / 24;
+            for (let i = 0; i < 24; i++) {
+                platterCtx.beginPath();
+                platterCtx.moveTo(0, 0);
+                platterCtx.arc(0, 0, radius, i * sectorAngle, (i + 1) * sectorAngle);
+                platterCtx.closePath();
+
+                let color;
+                if (i >= 5 && i < 11) {
+                    color = `rgba(212, 175, 55, ${0.1 + (i - 5) * 0.03})`;
+                } else if (i >= 11 && i < 17) {
+                    color = `rgba(0, 240, 255, ${0.1 + (i - 11) * 0.02})`;
+                } else if (i >= 17 && i < 21) {
+                    color = `rgba(255, 99, 71, ${0.1 + (i - 17) * 0.04})`;
+                } else {
+                    color = `rgba(147, 112, 219, ${0.1 + (i >= 21 ? i - 21 : i + 3) * 0.03})`;
+                }
+
+                if (i === currentSoughtHour) {
+                    platterCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+                } else {
+                    platterCtx.fillStyle = color;
+                }
+                platterCtx.fill();
+
+                platterCtx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+                platterCtx.lineWidth = 1;
+                platterCtx.stroke();
+
+                platterCtx.save();
+                platterCtx.rotate(i * sectorAngle + sectorAngle / 2);
+                platterCtx.fillStyle = i === currentSoughtHour ? '#fff' : '#888';
+                platterCtx.font = i === currentSoughtHour ? 'bold 10px sans-serif' : '8px monospace';
+                platterCtx.fillText(`${String(i).padStart(2, '0')}:00`, radius - 35, 3);
+                platterCtx.restore();
+            }
+
+            // 3. 黑胶暗纹
+            for (let r = 40; r < radius - 15; r += 8) {
+                platterCtx.beginPath();
+                platterCtx.arc(0, 0, r, 0, Math.PI * 2);
+                platterCtx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
+                platterCtx.stroke();
+            }
+
+            // 4. 贴纸
+            platterCtx.beginPath();
+            platterCtx.arc(0, 0, 42, 0, Math.PI * 2);
+            platterCtx.fillStyle = '#fff';
+            platterCtx.shadowColor = 'rgba(0,0,0,0.5)';
+            platterCtx.shadowBlur = 6;
+            platterCtx.fill();
+            platterCtx.shadowBlur = 0;
+
+            platterCtx.beginPath();
+            platterCtx.arc(0, 0, 32, 0, Math.PI * 2);
+            platterCtx.fillStyle = '#111';
+            platterCtx.fill();
+
+            platterCtx.font = '16px sans-serif';
+            platterCtx.textAlign = 'center';
+            platterCtx.textBaseline = 'middle';
+            platterCtx.fillStyle = 'red';
+            platterCtx.fillText('❤', 0, 0);
+
+            platterCtx.restore();
+        }
+
+        // --- 盘面交互 ---
+        platterElement.addEventListener('mousedown', (e) => {
+            if (isGlobalPaused) return;
+            isDraggingPlatter = true;
+            const rect = platterElement.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            lastAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingPlatter || isGlobalPaused) return;
+            const rect = platterElement.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const currentAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
+
+            let delta = currentAngle - lastAngle;
+            if (delta > Math.PI) delta -= Math.PI * 2;
+            if (delta < -Math.PI) delta += Math.PI * 2;
+
+            diskRotation += delta;
+            dragSpeed = Math.abs(delta) * 15;
+
+            if (dragSpeed > 0.1) {
+                ttsRateMultiplier = Math.min(2.5, Math.max(0.4, dragSpeed * 2.0));
+                adjustSpeechRate(ttsRateMultiplier);
+                createSparks(e.clientX, e.clientY);
+                if (Math.random() < 0.15) playScratchSoundSynth();
+            }
+
+            lastAngle = currentAngle;
+
+            let normAngle = (currentAngle + Math.PI * 2) % (Math.PI * 2);
+            currentSoughtHour = Math.floor((normAngle / (Math.PI * 2)) * 24);
+
+            drawPlatter();
+            showTooltip(e.clientX, e.clientY, chatRecords[currentSoughtHour]);
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (isDraggingPlatter) {
+                isDraggingPlatter = false;
+                ttsRateMultiplier = 1.0;
+                adjustSpeechRate(1.0);
+                hideTooltip();
+
+                if (dragSpeed < 0.8) {
+                    speakChatRecord(chatRecords[currentSoughtHour]);
+                }
+                dragSpeed = 0;
+            }
+        });
+
+        const tooltip = document.getElementById('chat-tooltip');
+        function showTooltip(x, y, text) {
+            tooltip.style.left = `${x + 15}px`;
+            tooltip.style.top = `${y + 15}px`;
+            tooltip.style.display = 'block';
+            tooltip.innerText = `${currentSoughtHour}:00 - "${text.slice(0, 15)}..."`;
+        }
+
+        function hideTooltip() {
+            tooltip.style.display = 'none';
+        }
+
+        // --- 智能聊天语音朗读引擎 ---
+        let lastSpokenText = "";
+        let currentUtteranceOffset = 0;
+
+        function speakChatRecord(text) {
+            if (isGlobalPaused) return;
+
+            window.speechSynthesis.cancel();
+            document.getElementById('now-playing-sentence').innerText = `"${text}"`;
+
+            if (currentSoughtHour === 3) {
+                triggerMidnightEasterEggSynth();
+            }
+
+            generateMelodicBackingChord();
+
+            lastSpokenText = text;
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = ttsRateMultiplier;
+            utterance.pitch = 1.1;
+
+            utterance.addEventListener('boundary', (event) => {
+                if (event.name === 'word' || event.name === 'sentence') {
+                    currentUtteranceOffset = event.charIndex;
+                }
+            });
+
+            ttsActiveUtterance = utterance;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function adjustSpeechRate(multiplier) {
+            if (!window.speechSynthesis.speaking || !lastSpokenText) return;
+            window.speechSynthesis.cancel();
+            const slicedText = lastSpokenText.slice(currentUtteranceOffset);
+            if (slicedText.trim().length === 0) return;
+
+            const utterance = new SpeechSynthesisUtterance(slicedText);
+            utterance.rate = multiplier;
+            utterance.pitch = 1.0;
+            ttsActiveUtterance = utterance;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // --- 硬件级 Web Audio 音效合成器 ---
+
+        function playCustomAudioBuffer(buffer) {
+            if (!audioCtx || !buffer) return;
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(mainAnalyser);
+            source.connect(recorderDestination);
+            source.start();
+        }
+
+        function playScratchSoundSynth() {
+            if (!audioCtx) return;
+            const bufferSize = audioCtx.sampleRate * 0.12;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noiseNode = audioCtx.createBufferSource();
+            noiseNode.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(800, audioCtx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(3000, audioCtx.currentTime + 0.1);
+            filter.Q.value = 5.0;
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+
+            noiseNode.connect(filter);
+            filter.connect(gain);
+            gain.connect(mainAnalyser);
+            gain.connect(recorderDestination);
+
+            noiseNode.start();
+        }
+
+        function triggerPulseSynth() {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const delay = audioCtx.createDelay();
+            const feedback = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.4);
+
+            gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+
+            delay.delayTime.value = 0.15;
+            feedback.gain.value = 0.4;
+
+            osc.connect(gain);
+            gain.connect(mainAnalyser);
+            gain.connect(recorderDestination);
+
+            gain.connect(delay);
+            delay.connect(feedback);
+            feedback.connect(delay);
+            delay.connect(mainAnalyser);
+            delay.connect(recorderDestination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.6);
+        }
+
+        function triggerGlitchSynth() {
+            const now = audioCtx.currentTime;
+            for (let i = 0; i < 6; i++) {
+                const triggerTime = now + i * 0.04;
+                const osc = audioCtx.createOscillator();
+                const oscGain = audioCtx.createGain();
+
+                osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+                osc.frequency.setValueAtTime(Math.random() * 1200 + 400, triggerTime);
+
+                oscGain.gain.setValueAtTime(0.12, triggerTime);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, triggerTime + 0.03);
+
+                osc.connect(oscGain);
+                oscGain.connect(mainAnalyser);
+                oscGain.connect(recorderDestination);
+
+                osc.start(triggerTime);
+                osc.stop(triggerTime + 0.04);
+            }
+        }
+
+        function toggleDrumSequencer() {
+            if (isDrumPlaying) {
+                clearInterval(drumIntervalId);
+                isDrumPlaying = false;
+                document.getElementById('pad-0').classList.remove('active');
+            } else {
+                isDrumPlaying = true;
+                document.getElementById('pad-0').classList.add('active');
+                const intervalMs = (60 / drumTempo) * 1000 * 0.5;
+                let step = 0;
+                drumIntervalId = setInterval(() => {
+                    if (isGlobalPaused) return;
+                    if (step % 4 === 0) {
+                        playLofiKick();
+                    }
+                    if (step % 8 === 4) {
+                        playLofiSnare();
+                    }
+                    step = (step + 1) % 16;
+                }, intervalMs);
+            }
+        }
+
+        function playLofiKick() {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(45, audioCtx.currentTime + 0.15);
+
+            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+
+            osc.connect(gain);
+            gain.connect(drumGain);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.25);
+        }
+
+        function playLofiSnare() {
+            const bufferSize = audioCtx.sampleRate * 0.15;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noiseNode = audioCtx.createBufferSource();
+            noiseNode.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 1000;
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+
+            noiseNode.connect(filter);
+            filter.connect(gain);
+            gain.connect(drumGain);
+            noiseNode.start();
+        }
+
+        function generateMelodicBackingChord() {
+            const freqs = [261.63, 329.63, 392.00, 523.25];
+            const now = audioCtx.currentTime;
+            freqs.forEach((freq, index) => {
+                const osc = audioCtx.createOscillator();
+                const oscGain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + index * 0.1);
+                oscGain.gain.setValueAtTime(0, now);
+                oscGain.gain.linearRampToValueAtTime(0.12, now + index * 0.1 + 0.1);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+
+                osc.connect(oscGain);
+                oscGain.connect(mainAnalyser);
+                oscGain.connect(recorderDestination);
+
+                osc.start(now);
+                osc.stop(now + 2.0);
+            });
+        }
+
+        function triggerMidnightEasterEggSynth() {
+            const now = audioCtx.currentTime;
+            const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.15, now + idx * 0.15);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.15 + 0.5);
+
+                osc.connect(gain);
+                gain.connect(mainAnalyser);
+                gain.connect(recorderDestination);
+                osc.start(now);
+                osc.stop(now + idx * 0.15 + 0.6);
+            });
+        }
+
+        function triggerSFX(index) {
+            if (isGlobalPaused) return;
+
+            const padElement = document.getElementById(`pad-${index}`);
+            padElement.classList.add('active');
+            setTimeout(() => {
+                if (index !== 0 || !isDrumPlaying || customSFXBuffers[0] !== null) {
+                    padElement.classList.remove('active');
+                }
+            }, 150);
+
+            if (customSFXBuffers[index]) {
+                playCustomAudioBuffer(customSFXBuffers[index]);
+                return;
+            }
+
+            if (index === 0) toggleDrumSequencer();
+            if (index === 1) triggerPulseSynth();
+            if (index === 2) playScratchSoundSynth();
+            if (index === 3) triggerGlitchSynth();
+        }
+
+        // --- BGM 循环 ---
+        document.getElementById('bgm-file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                audioCtx.decodeAudioData(evt.target.result, (buffer) => {
+                    bgmBuffer = buffer;
+                    startBGMLoop();
+                });
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        function startBGMLoop() {
+            if (bgmSource) {
+                try { bgmSource.stop(); } catch(e){}
+            }
+            bgmSource = audioCtx.createBufferSource();
+            bgmSource.buffer = bgmBuffer;
+            bgmSource.loop = true;
+            bgmSource.playbackRate.setValueAtTime(bgmRate, audioCtx.currentTime);
+            bgmSource.connect(bgmGainNode);
+            bgmSource.start(0);
+        }
+
+        // --- 全局暂停系统 (“时间胶囊”) ---
+        function toggleTimeCapsule() {
+            const btn = document.getElementById('time-capsule');
+            const container = document.getElementById('app-container');
+
+            if (!isGlobalPaused) {
+                isGlobalPaused = true;
+                btn.classList.add('paused');
+                btn.innerText = "⏳ 时间胶囊 [锁定中]";
+                window.speechSynthesis.pause();
+                if (audioCtx) audioCtx.suspend();
+
+                // 启动视觉深度灰白模式
+                container.classList.add('grayscale-mode');
+            } else {
+                isGlobalPaused = false;
+                btn.classList.remove('paused');
+                btn.innerText = "⏳ 时间胶囊 (Space)";
+                if (audioCtx) audioCtx.resume();
+                window.speechSynthesis.resume();
+
+                // 还原界面彩色动力
+                container.classList.remove('grayscale-mode');
+            }
+        }
+
+        // --- 录音控制 ---
+        function toggleRecording() {
+            if (!isRecording) {
+                startMemoryRecording();
+            } else {
+                stopMemoryRecording();
+            }
+        }
+
+        async function startMemoryRecording() {
+            recordedChunks = [];
+            let finalDestStream = audioCtx.createMediaStreamDestination();
+
+            if (document.getElementById('mic-toggle').checked) {
+                try {
+                    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    micNode = audioCtx.createMediaStreamSource(micStream);
+                    const micGain = audioCtx.createGain();
+                    micGain.gain.setValueAtTime(0.8, audioCtx.currentTime);
+                    micNode.connect(micGain);
+                    micGain.connect(finalDestStream);
+                } catch (err) {
+                    alert("麦克风激活失败。");
+                }
+            }
+
+            recorderDestination.stream.getAudioTracks().forEach(track => {
+                finalDestStream.stream.addTrack(track);
+            });
+
+            mediaRecorder = new MediaRecorder(finalDestStream.stream);
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) recordedChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                const recordedBlob = new Blob(recordedChunks, { type: 'audio/wav' });
+                const arrayBuf = await recordedBlob.arrayBuffer();
+                audioCtx.decodeAudioData(arrayBuf, (decoded) => {
+                    finalDecodedBuffer = decoded;
+                    document.getElementById('remix-control-panel').style.display = 'flex';
+                });
+            };
+
+            mediaRecorder.start();
+            isRecording = true;
+            const btn = document.getElementById('record-btn');
+            btn.classList.add('recording');
+            document.getElementById('record-text').innerText = "铸造中... 再次点击封盘";
+        }
+
+        function stopMemoryRecording() {
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+                const btn = document.getElementById('record-btn');
+                btn.classList.remove('recording');
+                document.getElementById('record-text').innerText = "铸造完毕 · 开启处理";
+                if (micStream) {
+                    micStream.getTracks().forEach(track => track.stop());
+                }
+            }
+        }
+
+        function applyRemixProperties() {
+            if (!playedRemixSource) return;
+            const speed = parseFloat(document.getElementById('remix-speed').value);
+            playedRemixSource.playbackRate.setValueAtTime(speed, audioCtx.currentTime);
+        }
+
+        function toggleReversePlayback() {
+            isReversed = !isReversed;
+            const btn = document.getElementById('reverse-btn');
+            btn.innerText = isReversed ? "🔁 倒放已锁" : "🔁 倒放回忆";
+            btn.style.borderColor = isReversed ? "var(--led-red)" : "#444";
+        }
+
+        function previewRecordedRemix() {
+            if (!finalDecodedBuffer) return;
+            if (playedRemixSource) {
+                try { playedRemixSource.stop(); } catch(e){}
+            }
+
+            let playbackBuffer = finalDecodedBuffer;
+            if (isReversed) {
+                playbackBuffer = audioCtx.createBuffer(
+                    finalDecodedBuffer.numberOfChannels,
+                    finalDecodedBuffer.length,
+                    finalDecodedBuffer.sampleRate
+                );
+                for (let i = 0; i < finalDecodedBuffer.numberOfChannels; i++) {
+                    const chanData = finalDecodedBuffer.getChannelData(i);
+                    const revChanData = playbackBuffer.getChannelData(i);
+                    for (let j = 0; j < chanData.length; j++) {
+                        revChanData[j] = chanData[chanData.length - 1 - j];
+                    }
+                }
+            }
+
+            playedRemixSource = audioCtx.createBufferSource();
+            playedRemixSource.buffer = playbackBuffer;
+
+            const filterNode = audioCtx.createBiquadFilter();
+            const filterType = document.getElementById('remix-filter').value;
+            if (filterType === 'rb') {
+                filterNode.type = 'lowpass';
+                filterNode.frequency.value = 1000;
+            } else if (filterType === 'electronic') {
+                filterNode.type = 'peaking';
+                filterNode.frequency.value = 2200;
+                filterNode.Q.value = 4.0;
+                filterNode.gain.value = 8;
+            } else if (filterType === 'rock') {
+                filterNode.type = 'highpass';
+                filterNode.frequency.value = 150;
+            } else {
+                filterNode.type = 'allpass';
+            }
+
+            remixGainNode = audioCtx.createGain();
+            remixGainNode.gain.setValueAtTime(0.8, audioCtx.currentTime);
+
+            playedRemixSource.connect(filterNode);
+            filterNode.connect(remixGainNode);
+            remixGainNode.connect(audioCtx.destination);
+
+            applyRemixProperties();
+            playedRemixSource.start();
+        }
+
+        function exportFinalWav() {
+            if (!finalDecodedBuffer) return;
+            const speed = parseFloat(document.getElementById('remix-speed').value);
+            const offlineCtx = new OfflineAudioContext(
+                finalDecodedBuffer.numberOfChannels,
+                (finalDecodedBuffer.length / speed),
+                finalDecodedBuffer.sampleRate
+            );
+
+            const bufferSource = offlineCtx.createBufferSource();
+            let playbackBuffer = finalDecodedBuffer;
+
+            if (isReversed) {
+                playbackBuffer = offlineCtx.createBuffer(
+                    finalDecodedBuffer.numberOfChannels,
+                    finalDecodedBuffer.length,
+                    finalDecodedBuffer.sampleRate
+                );
+                for (let i = 0; i < finalDecodedBuffer.numberOfChannels; i++) {
+                    const chanData = finalDecodedBuffer.getChannelData(i);
+                    const revChanData = playbackBuffer.getChannelData(i);
+                    for (let j = 0; j < chanData.length; j++) {
+                        revChanData[j] = chanData[chanData.length - 1 - j];
+                    }
+                }
+            }
+
+            bufferSource.buffer = playbackBuffer;
+            bufferSource.playbackRate.value = speed;
+
+            const filterNode = offlineCtx.createBiquadFilter();
+            const filterType = document.getElementById('remix-filter').value;
+            if (filterType === 'rb') {
+                filterNode.type = 'lowpass';
+                filterNode.frequency.value = 1000;
+            } else if (filterType === 'electronic') {
+                filterNode.type = 'peaking';
+                filterNode.frequency.value = 2200;
+                filterNode.Q.value = 4.0;
+                filterNode.gain.value = 8;
+            } else if (filterType === 'rock') {
+                filterNode.type = 'highpass';
+                filterNode.frequency.value = 150;
+            } else {
+                filterNode.type = 'allpass';
+            }
+
+            bufferSource.connect(filterNode);
+            filterNode.connect(offlineCtx.destination);
+            bufferSource.start();
+
+            offlineCtx.startRendering().then((renderedBuffer) => {
+                const wavBlob = bufferToWav(renderedBuffer);
+                const url = URL.createObjectURL(wavBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Our-24Hz-Memories-${friendName}.wav`;
+                a.click();
+                generateMemoryCover();
+            });
+        }
+
+        function bufferToWav(buffer) {
+            let numOfChan = buffer.numberOfChannels,
+                length = buffer.length * numOfChan * 2 + 44,
+                bufferArr = new ArrayBuffer(length),
+                view = new DataView(bufferArr),
+                channels = [], i, sample,
+                offset = 0,
+                pos = 0;
+
+            function setUint16(data) { view.setUint16(pos, data, true); pos += 2; }
+            function setUint32(data) { view.setUint32(pos, data, true); pos += 4; }
+
+            setUint32(0x46464952); // "RIFF"
+            setUint32(length - 8);
+            setUint32(0x45564157); // "WAVE"
+            setUint32(0x20746d66); // "fmt "
+            setUint32(16);
+            setUint16(1);
+            setUint16(numOfChan);
+            setUint32(buffer.sampleRate);
+            setUint32(buffer.sampleRate * 2 * numOfChan);
+            setUint16(numOfChan * 2);
+            setUint16(16);
+            setUint32(0x61746164); // "data"
+            setUint32(length - pos - 4);
+
+            for (i = 0; i < buffer.numberOfChannels; i++) {
+                channels.push(buffer.getChannelData(i));
+            }
+
+            while (pos < length - 4) {
+                for (i = 0; i < numOfChan; i++) {
+                    sample = Math.max(-1, Math.min(1, channels[i][offset]));
+                    sample = (sample < 0 ? sample * 0x8000 : sample * 0x7FFF);
+                    view.setInt16(pos, sample, true);
+                    pos += 2;
+                }
+                offset++;
+            }
+            return new Blob([bufferArr], { type: "audio/wav" });
+        }
+
+        function generateMemoryCover() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 600;
+            canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 600, 600);
+            grad.addColorStop(0, '#2e1c3b');
+            grad.addColorStop(1, '#0f0a14');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 600, 600);
+
+            ctx.beginPath();
+            ctx.arc(300, 240, 140, 0, Math.PI * 2);
+            ctx.fillStyle = '#111';
+            ctx.fill();
+            ctx.strokeStyle = '#d4af37';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(300, 240, 80, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(300, 240, 30, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+            ctx.font = '24px Arial';
+            ctx.fillText('❤', 288, 248);
+
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 24px monospace';
+            ctx.fillText('时光留声机 · 我们的24Hz', 120, 460);
+
+            ctx.fillStyle = '#d4af37';
+            ctx.font = '16px sans-serif';
+            ctx.fillText(`赠予: ${friendName}`, 120, 500);
+
+            const dateStr = new Date().toLocaleDateString();
+            ctx.fillStyle = '#888';
+            ctx.font = '14px monospace';
+            ctx.fillText(`铸造纪念日: ${dateStr}`, 120, 530);
+
+            const url = canvas.toDataURL("image/png");
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Our-24Hz-Cover-${friendName}.png`;
+            a.click();
+        }
+
+        // --- 聊天导入 ---
+        document.getElementById('chat-file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const text = evt.target.result;
+                const lines = text.split('\n');
+                lines.forEach(line => {
+                    const timeMatch = line.match(/(\d{1,2})[:：h时]/);
+                    if (timeMatch) {
+                        const hour = parseInt(timeMatch[1]);
+                        if (hour >= 0 && hour < 24) {
+                            chatRecords[hour] = line.replace(timeMatch[0], "").trim();
+                        }
+                    }
+                });
+                alert("导入成功！已刷新时间轨道。");
+                drawPlatter();
+            };
+            reader.readAsText(file);
+        });
+
+        function loadPreset(key) {
+            const presetData = presets[key];
+            if (!presetData) return;
+            Object.keys(presetData).forEach(k => {
+                chatRecords[k] = presetData[k];
+            });
+            alert("风格化预设已加载。");
+            drawPlatter();
+        }
+
+        // --- 实时交互推子控制器绑定 ---
+        document.getElementById('drum-rate-fader').addEventListener('input', (e) => {
+            drumTempo = 120 * parseFloat(e.target.value);
+            document.getElementById('drum-rate-label').innerText = `${parseFloat(e.target.value).toFixed(1)}x`;
+            if (isDrumPlaying) {
+                toggleDrumSequencer();
+                toggleDrumSequencer();
+            }
+        });
+
+        document.getElementById('bgm-vol-fader').addEventListener('input', (e) => {
+            const vol = parseFloat(e.target.value);
+            document.getElementById('bgm-vol-label').innerText = `${Math.round(vol * 100)}%`;
+            if (bgmGainNode) {
+                bgmGainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+            }
+        });
+
+        // --- 键盘物理按键指令桥接 ---
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement.tagName === 'INPUT') return;
+
+            const key = e.key.toLowerCase();
+            const padIdx = customSFXKeys.indexOf(key);
+            if (padIdx !== -1) {
+                triggerSFX(padIdx);
+            }
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                toggleTimeCapsule();
+            }
+        });
+
+        function toggleManual() {
+            const m = document.getElementById('manual-modal');
+            m.style.display = m.style.display === 'block' ? 'none' : 'block';
+        }
+
+        // --- 智能声控视觉系统 (舞台粒子) ---
+        let particles = [];
+        let sparks = [];
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+
+        function initBackgroundEffects() {
+            window.addEventListener('resize', resizeBg);
+            resizeBg();
+            // 预存足够密度的粒子池 (最高 100 颗)
+            for (let i = 0; i < 100; i++) {
+                particles.push({
+                    x: Math.random() * bgCanvas.width,
+                    y: Math.random() * bgCanvas.height,
+                    vx: (Math.random() - 0.5) * 0.4,
+                    vy: (Math.random() - 0.5) * 0.4,
+                    r: Math.random() * 2.5 + 1.2,
+                    alpha: Math.random() * 0.6 + 0.1
+                });
+            }
+        }
+
+        function resizeBg() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+        }
+
+        function createSparks(x, y) {
+            // 如果全局暂停，不产生摩擦火花
+            if (isGlobalPaused) return;
+            for (let i = 0; i < 3; i++) {
+                sparks.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    life: 1.0,
+                    size: Math.random() * 3 + 2
+                });
+            }
+        }
+
+        function animateBackground() {
+            requestAnimationFrame(animateBackground);
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+            // 提取实时输出音量
+            let volume = 0;
+            if (mainAnalyser && !isGlobalPaused) {
+                const array = new Uint8Array(mainAnalyser.frequencyBinCount);
+                mainAnalyser.getByteFrequencyData(array);
+                let sum = 0;
+                for (let i = 0; i < array.length; i++) {
+                    sum += array[i];
+                }
+                volume = sum / array.length; // 范围 0 到 255
+            }
+
+            // 比例归一化 [0.0 - 1.0]，平均表现多落于 0 - 80 间
+            const normVol = Math.min(1.0, volume / 80.0);
+
+            // 核心公式：音量越大，被激活渲染的粒子数越多（密集度），且体积与速度正向放大
+            let activeCount = Math.round(15 + normVol * 65); // 音量低显现15颗，强音突增至80颗
+
+            particles.forEach((p, index) => {
+                // 如果在“时间胶囊”期间，所有动画动态锁定静止
+                if (!isGlobalPaused) {
+                    p.x += p.vx * (1.0 + normVol * 4.0); // 高音量时分子速度变快
+                    p.y += p.vy * (1.0 + normVol * 4.0);
+                    if (p.x < 0 || p.x > bgCanvas.width) p.vx *= -1;
+                    if (p.y < 0 || p.y > bgCanvas.height) p.vy *= -1;
+                }
+
+                // 只绘制活跃部分（达成密集与分散效果）
+                if (index < activeCount) {
+                    bgCtx.beginPath();
+                    // 高音量时，体积显著放大
+                    const currentRadius = p.r * (1.0 + normVol * 2.5);
+                    bgCtx.arc(p.x, p.y, currentRadius, 0, Math.PI * 2);
+
+                    // 颜色插值：
+                    // 音量大（高normVol） -> 向黄色过渡（黄金色：r:255, g:215, b:0）
+                    // 音量小（低normVol） -> 向灰白色过渡（灰白：r:170, g:170, b:175）
+                    const r = Math.round(170 + (255 - 170) * normVol);
+                    const g = Math.round(170 + (215 - 170) * normVol);
+                    const b = Math.round(175 + (0 - 175) * normVol);
+
+                    bgCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${p.alpha})`;
+                    bgCtx.fill();
+                }
+            });
+
+            // 渲染盘面摩擦火星
+            if (!isGlobalPaused) {
+                for (let i = sparks.length - 1; i >= 0; i--) {
+                    const s = sparks[i];
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    s.life -= 0.04;
+                    if (s.life <= 0) {
+                        sparks.splice(i, 1);
+                    } else {
+                        bgCtx.beginPath();
+                        bgCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                        bgCtx.fillStyle = `rgba(0, 240, 255, ${s.life})`;
+                        bgCtx.fill();
+                    }
+                }
+
+                // 盘面缓自转
+                if (!isDraggingPlatter) {
+                    diskRotation += 0.003;
+                    drawPlatter();
+                }
+            }
+        }
+
+        // --- 动态电平表 ---
+        function updateVUMeter() {
+            setTimeout(updateVUMeter, 60);
+            
+            const leftContainer = document.getElementById('vu-left');
+            const rightContainer = document.getElementById('vu-right');
+
+            // 暂停期间清空电平表现，瞬间归零
+            if (!mainAnalyser || isGlobalPaused) {
+                leftContainer.innerHTML = '';
+                rightContainer.innerHTML = '';
+                return;
+            }
+
+            const array = new Uint8Array(mainAnalyser.frequencyBinCount);
+            mainAnalyser.getByteFrequencyData(array);
+
+            leftContainer.innerHTML = '';
+            rightContainer.innerHTML = '';
+
+            const barCount = 10;
+            const mid = Math.floor(array.length / 2);
+
+            for (let i = 0; i < barCount; i++) {
+                const leftBarVal = (array[i % mid] / 255) * 100;
+                const rightBarVal = (array[(i % mid) + mid] / 255) * 100;
+
+                const leftBar = document.createElement('div');
+                leftBar.className = 'vu-bar';
+                leftBar.style.height = `${leftBarVal}%`;
+                if (leftBarVal > 80) leftBar.style.backgroundColor = 'var(--led-red)';
+                else if (leftBarVal > 50) leftBar.style.backgroundColor = 'var(--gold)';
+                else leftBar.style.backgroundColor = 'var(--led-green)';
+
+                const rightBar = document.createElement('div');
+                rightBar.className = 'vu-bar';
+                rightBar.style.height = `${rightBarVal}%`;
+                if (rightBarVal > 80) rightBar.style.backgroundColor = 'var(--led-red)';
+                else if (rightBarVal > 50) rightBar.style.backgroundColor = 'var(--gold)';
+                else rightBar.style.backgroundColor = 'var(--led-green)';
+
+                leftContainer.appendChild(leftBar);
+                rightContainer.appendChild(rightBar);
+            }
+        }
+    </script>
+</body>
+</html>
